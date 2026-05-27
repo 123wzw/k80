@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>远程驾驶平台 - AR 视图</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/optimized.css">
+    <link rel="stylesheet" href="css/ar_view.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <h1>🚗 远程驾驶平台 <span class="badge ar">AR 视图</span></h1>
+            <div class="connection-status">
+                <span id="status-dot" class="status-dot disconnected"></span>
+                <span id="status-text">未连接</span>
+            </div>
+        </header>
+
+        <main class="main-content ar-view">
+            <section class="video-section">
+                <div class="video-container ar-container">
+                    <video id="video-player" autoplay playsinline muted></video>
+                    <img id="image-display" alt="Camera Feed" style="display: none;">
+                    <canvas id="ar-canvas" class="ar-canvas"></canvas>
+                    <canvas id="canvas" style="display: none;"></canvas>
+                    <div id="video-overlay" class="video-overlay">
+                        <div class="overlay-info">
+                            <span id="fps-display">FPS: --</span>
+                            <span id="resolution-display">--x--</span>
+                            <span id="latency-display">延迟: -- ms</span>
+                        </div>
+                        <div class="network-indicator" id="network-indicator">
+                            <div class="signal-bars">
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                                <span class="bar"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="obstacle-warning" class="obstacle-warning hidden">
+                        <div class="warning-icon">⚠️</div>
+                        <div class="warning-content">
+                            <div class="warning-title">障碍物警告</div>
+                            <div id="warning-distance" class="warning-distance">距离: -- m</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-bar">
+                    <button id="btn-connect" class="btn btn-primary">连接</button>
+                    <button id="btn-disconnect" class="btn btn-danger" disabled>断开</button>
+                    
+                    <div class="input-group">
+                        <label for="transport-mode">传输模式:</label>
+                        <select id="transport-mode">
+                            <option value="websocket">WebSocket (JPEG)</option>
+                            <option value="webrtc">WebRTC (H.264)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="ros-url">ROS 地址:</label>
+                        <input type="text" id="ros-url" value="ws://localhost:9090" placeholder="ws://ip:9090">
+                    </div>
+                    
+                    <div class="input-group" id="signaling-group" style="display: none;">
+                        <label for="signaling-url">信令服务器:</label>
+                        <input type="text" id="signaling-url" value="ws://localhost:8765" placeholder="ws://ip:8765">
+                    </div>
+                </div>
+
+                <div class="ar-control-panel">
+                    <h3>🎯 AR 叠加层控制</h3>
+                    <div class="ar-controls-grid">
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-enabled" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>启用 AR</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-pointcloud" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>点云显示</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-obstacles" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>障碍物标记</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-distance-rings" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>距离环</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-safety-zone" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>安全区域</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-imu" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>IMU 姿态</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-velocity" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>速度显示</span>
+                        </div>
+                        <div class="ar-control-item">
+                            <label class="switch">
+                                <input type="checkbox" id="ar-direction" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span>转向指示</span>
+                        </div>
+                    </div>
+                    
+                    <div class="ar-slider-group">
+                        <label>AR 透明度: <span id="ar-opacity-value">100</span>%</label>
+                        <input type="range" id="ar-opacity" min="20" max="100" step="5" value="100">
+                    </div>
+                    
+                    <div class="ar-slider-group">
+                        <label>安全距离: <span id="safety-distance-value">1.0</span> m</label>
+                        <input type="range" id="safety-distance" min="0.3" max="3.0" step="0.1" value="1.0">
+                    </div>
+                    
+                    <div class="ar-slider-group">
+                        <label>警告距离: <span id="warning-distance-value">2.0</span> m</label>
+                        <input type="range" id="warning-distance" min="0.5" max="5.0" step="0.1" value="2.0">
+                    </div>
+                </div>
+
+                <div class="network-monitor-panel">
+                    <h3>📊 网络质量监控</h3>
+                    <div class="monitor-grid">
+                        <div class="monitor-item">
+                            <label>网络质量</label>
+                            <div class="quality-display">
+                                <progress id="network-quality-bar" value="0" max="100"></progress>
+                                <span id="network-quality-text">--</span>
+                            </div>
+                        </div>
+                        <div class="monitor-item">
+                            <label>往返延迟 (RTT)</label>
+                            <span id="rtt-display" class="monitor-value">-- ms</span>
+                        </div>
+                        <div class="monitor-item">
+                            <label>估算带宽</label>
+                            <span id="bandwidth-display" class="monitor-value">-- kbps</span>
+                        </div>
+                        <div class="monitor-item">
+                            <label>丢包率</label>
+                            <span id="packet-loss-display" class="monitor-value">-- %</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="control-section">
+                <div class="joystick-container">
+                    <h3>运动控制</h3>
+                    <div id="joystick" class="joystick">
+                        <div class="joystick-base">
+                            <div class="joystick-stick" id="joystick-stick"></div>
+                        </div>
+                    </div>
+                    <div class="joystick-info">
+                        <div class="info-row">
+                            <span>线速度:</span>
+                            <span id="linear-velocity">0.00 m/s</span>
+                        </div>
+                        <div class="info-row">
+                            <span>角速度:</span>
+                            <span id="angular-velocity">0.00 rad/s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="speed-controls">
+                    <h3>速度设置</h3>
+                    <div class="slider-group">
+                        <label for="max-linear">最大线速度: <span id="max-linear-value">1.0</span> m/s</label>
+                        <input type="range" id="max-linear" min="0.1" max="3.0" step="0.1" value="1.0">
+                    </div>
+                    <div class="slider-group">
+                        <label for="max-angular">最大角速度: <span id="max-angular-value">1.5</span> rad/s</label>
+                        <input type="range" id="max-angular" min="0.5" max="3.0" step="0.1" value="1.5">
+                    </div>
+                </div>
+
+                <div class="video-quality-controls">
+                    <h3>视频质量</h3>
+                    <div class="quality-presets">
+                        <button class="preset-btn active" data-quality="high">高清</button>
+                        <button class="preset-btn" data-quality="medium">标清</button>
+                        <button class="preset-btn" data-quality="low">流畅</button>
+                        <button class="preset-btn" data-quality="auto">自动</button>
+                    </div>
+                    <div class="slider-group">
+                        <label>低带宽模式: <input type="checkbox" id="low-bandwidth-mode"></label>
+                    </div>
+                </div>
+
+                <div class="sensor-data">
+                    <h3>传感器数据</h3>
+                    <div class="sensor-grid">
+                        <div class="sensor-item">
+                            <span class="sensor-label">IMU 朝向:</span>
+                            <span id="imu-orientation" class="sensor-value">--°</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span class="sensor-label">IMU 加速度:</span>
+                            <span id="imu-accel" class="sensor-value">-- m/s²</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span class="sensor-label">激光最近距离:</span>
+                            <span id="lidar-min" class="sensor-value">-- m</span>
+                        </div>
+                        <div class="sensor-item">
+                            <span class="sensor-label">激光最远距离:</span>
+                            <span id="lidar-max" class="sensor-value">-- m</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lidar-visualization">
+                    <h3>激光雷达可视化</h3>
+                    <canvas id="lidar-canvas" width="200" height="200"></canvas>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>远程驾驶平台 v1.2 (AR 视图) | 增强现实辅助驾驶 | 实时点云叠加</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/roslib@1.3.0/build/roslib.min.js"></script>
+    <script src="js/joystick.js"></script>
+    <script src="js/rosbridge.js"></script>
+    <script src="js/webrtc.js"></script>
+    <script src="js/network_optimization.js"></script>
+    <script src="js/coordinate_transformer.js"></script>
+    <script src="js/ar_overlay.js"></script>
+    <script src="js/main_ar.js"></script>
+</body>
+</html>

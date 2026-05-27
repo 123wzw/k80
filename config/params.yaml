@@ -1,0 +1,32 @@
+/**:
+  ros__parameters:
+    use_sim_time: false
+
+/camera_publisher:
+  ros__parameters:
+    camera_index: 0
+    width: 640
+    height: 480
+    fps: 30
+    use_compressed: true
+
+/imu_publisher:
+  ros__parameters:
+    frame_id: "imu_link"
+    publish_rate: 50.0
+
+/lidar_publisher:
+  ros__parameters:
+    frame_id: "laser_link"
+    publish_rate: 10.0
+    num_readings: 360
+    min_angle: -3.141592653589793
+    max_angle: 3.141592653589793
+    min_range: 0.1
+    max_range: 10.0
+
+/cmd_vel_bridge:
+  ros__parameters:
+    cmd_vel_topic: "/cmd_vel"
+    max_linear_speed: 1.0
+    max_angular_speed: 1.5
